@@ -833,7 +833,7 @@ static void run_weights_homomorphic_add_constant_demo(int64_t constant = 5) {
     }
 
     Serial.println(ok ? "\n✅ ВСЁ ИДЕАЛЬНО! Теперь гомоморфное сложение работает корректно."
-                      : "\n❌ Остались ошибки");
+                      : "\n❌ Остались ошибк");
 }
 void setup() {
     Serial.begin(115200);
