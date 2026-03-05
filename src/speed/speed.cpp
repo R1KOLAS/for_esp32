@@ -1,4 +1,4 @@
-// ===================== RLHABC latency test – 9 байт, 5000 итераций =====================
+// ===================== RLHABC HOMOMORPHIC latency test – 9 байт, 5000 итераций =====================
 // Полный рабочий код – копируй и компилируй
 
 #include <Arduino.h>
@@ -23,7 +23,9 @@ using mat_list_t = std::vector<mat_t>;
 using perm_list_t = std::vector<perm_t>;
 
 // Глобальные счётчики (ОБЪЯВЛЕНЫ ТОЛЬКО ЗДЕСЬ!)
-volatile uint32_t enc_cyc = 0;
+volatile uint32_t enc_cyc1 = 0;
+volatile uint32_t enc_cyc2 = 0;
+volatile uint32_t hom_add_cyc = 0;
 volatile uint32_t dec_cyc = 0;
 
 struct RoundParams {
@@ -51,13 +53,14 @@ static inline int64_t modn(int64_t a, int64_t n) {
 }
 
 static inline int64_t mul_mod(int64_t a, int64_t b, int64_t n) {
-#if defined(__SIZEOF_INT128__)
-    __int128 prod = (__int128)modn(a, n) * (__int128)modn(b, n);
-    return modn((int64_t)(prod % (__int128)n), n);
-#else
-    uint64_t ua = modn(a, n), ub = modn(b, n), un = n;
-    return (int64_t)((ua * ub) % un);
-#endif
+    a = modn(a, n); b = modn(b, n);
+    int64_t res = 0;
+    while (b > 0) {
+        if (b & 1) res = modn(res + a, n);
+        a = modn(a * 2, n);
+        b >>= 1;
+    }
+    return res;
 }
 
 int64_t egcd(int64_t a, int64_t b, int64_t* x, int64_t* y) {
@@ -138,6 +141,12 @@ void elemwise_mul_add(const mat_t& A, const mat_t& B, const mat_t& C, mat_t& out
             out[i][j] = modn(mul_mod(A[i][j], B[i][j], n) + C[i][j], n);
 }
 
+void elemwise_sub_mul(const mat_t& A, const mat_t& B, mat_t& out, int64_t n) {
+    for (int i=0; i<3; ++i)
+        for (int j=0; j<3; ++j)
+            out[i][j] = modn(mul_mod(A[i][j], B[i][j], n), n);
+}
+
 void elemwise_inv(const mat_t& RK, mat_t& out, int64_t n) {
     for (int i=0; i<3; ++i)
         for (int j=0; j<3; ++j)
@@ -175,9 +184,7 @@ void inv_add_round_key(mat_t& C, const mat_t& RK, const mat_t& IV, int64_t n, in
         for (int i=0; i<3; ++i)
             for (int j=0; j<3; ++j)
                 temp[i][j] = modn(C[i][j] - IV[i][j], n);
-        for (int i=0; i<3; ++i)
-            for (int j=0; j<3; ++j)
-                C[i][j] = modn(mul_mod(temp[i][j], rk_inv[i][j], n), n);
+        elemwise_sub_mul(temp, rk_inv, C, n);
     } else if (variant == 2) {
         for (int i=0; i<3; ++i)
             for (int j=0; j<3; ++j)
@@ -347,7 +354,8 @@ void generate_round_params(const uint8_t* SK, size_t sklen, const uint8_t* nonce
     size_t wb = word_bytes_from_n(N);
 
     params->RK.clear(); params->IV.clear(); params->PI_perm.clear(); params->DM.clear();
-    params->RK.reserve(nr+1); params->IV.reserve(nr+1); params->PI_perm.reserve(nr); params->DM.reserve(nr);
+    params->RK.reserve(nr+1); params->IV.reserve(nr+1);
+    params->PI_perm.reserve(nr); params->DM.reserve(nr);
 
     for (int r=0; r<nr; ++r) {
         perm_t pi; make_permutation(prg_pi, pi);
@@ -367,7 +375,7 @@ void generate_round_params(const uint8_t* SK, size_t sklen, const uint8_t* nonce
                 if ((t & 63) == 0) yield();
             }
         } else if (diffv == 2) {
-            ESP_LOGW(TAG, "diff_variant=2 not implemented in this test version");
+            // ... (если нужно, реализуй, но для теста variant=1)
         }
         if (!ok) ESP_LOGE(TAG, "Failed to generate DM");
     }
@@ -400,6 +408,28 @@ void bytes_to_blocks(const uint8_t* in, size_t len, std::vector<mat_t>* blocks) 
     }
 }
 
+// --------------------- XorShift32 for rand IV ---------------------
+class XorShift32 {
+public:
+    explicit XorShift32(uint32_t seed) : state(seed ? seed : 0x9e3779b9u) {}
+    uint32_t next_u32() {
+        uint32_t x = state;
+        x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+        state = x; return x;
+    }
+private:
+    uint32_t state;
+};
+
+static std::vector<mat_t> rand_iv_list(int nr, int64_t n, XorShift32& rng) {
+    std::vector<mat_t> out(nr + 1);
+    for (int r = 0; r < nr + 1; ++r)
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j)
+                out[r][i][j] = static_cast<int64_t>(rng.next_u32() % static_cast<uint32_t>(n));
+    return out;
+}
+
 // --------------------- encrypt / decrypt with timing ---------------------
 void encrypt_block(const mat_t& M, const RoundParams& params, int64_t n,
                    int block_index, int add_variant, int diff_variant, mat_t& out) {
@@ -413,7 +443,7 @@ void encrypt_block(const mat_t& M, const RoundParams& params, int64_t n,
         diffuse(temp, params.DM[idx], out, n, diff_variant);
         add_round_key(out, params.RK[idx], params.IV[idx], n, add_variant);
     }
-    enc_cyc += ESP.getCycleCount() - start;
+    enc_cyc1 += ESP.getCycleCount() - start;  // Исправил на enc_cyc1 для первого шифрования
 }
 
 void decrypt_block(const mat_t& C, const RoundParams& params, int64_t n,
@@ -431,6 +461,15 @@ void decrypt_block(const mat_t& C, const RoundParams& params, int64_t n,
     dec_cyc += ESP.getCycleCount() - start;
 }
 
+// --------------------- Гомоморфное сложение с таймингом ---------------------
+void homomorphic_add(const mat_t& enc1, const mat_t& enc2, int64_t n, mat_t& out) {
+    uint32_t start = ESP.getCycleCount();
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            out[i][j] = modn(enc1[i][j] + enc2[i][j], n);
+    hom_add_cyc += ESP.getCycleCount() - start;
+}
+
 // --------------------- тест ---------------------
 static void run_test() {
     RLHABC cipher = {65537, 65521, 65537LL * 65521, 2, 1, 1};
@@ -438,73 +477,137 @@ static void run_test() {
     uint8_t sk[32];   memset(sk,   0xAA, 32);
     uint8_t nonce[16]; memset(nonce, 0xBB, 16);
 
-    RoundParams params;
+    RoundParams params_base;
     Serial.println("Generating round keys...");
-    generate_round_params(sk, 32, nonce, 16, cipher.nr, cipher.N, cipher.add_variant, cipher.diff_variant, &params);
+    generate_round_params(sk, 32, nonce, 16, cipher.nr, cipher.N, cipher.add_variant, cipher.diff_variant, &params_base);
     Serial.println("Keys ready.");
 
-    uint8_t plain[9] = {0x12,0x34,0x56,0x78,0x9A,0xBC,0xDE,0xF0,0x11};
-    std::vector<mat_t> blocks;
-    bytes_to_blocks(plain, 9, &blocks);
-    mat_t M = blocks[0];
+    uint8_t plain1[9] = {0x12,0x34,0x56,0x78,0x9A,0xBC,0xDE,0xF0,0x11};
+    uint8_t plain2[9] = {0xAA,0xBB,0xCC,0xDD,0xEE,0xFF,0x11,0x22,0x33};
+    std::vector<mat_t> blocks1, blocks2;
+    bytes_to_blocks(plain1, 9, &blocks1);
+    bytes_to_blocks(plain2, 9, &blocks2);
+    mat_t M1 = blocks1[0];
+    mat_t M2 = blocks2[0];
+
+    XorShift32 rng(42);
+    auto iv1 = rand_iv_list(cipher.nr, cipher.N, rng);
+    auto iv2 = rand_iv_list(cipher.nr, cipher.N, rng);
+
+    auto iv_sum = iv1;
+    for (int r = 0; r < cipher.nr + 1; ++r)
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j)
+                iv_sum[r][i][j] = modn(iv1[r][i][j] + iv2[r][i][j], cipher.N);
+
+    RoundParams params1 = params_base; params1.IV = iv1;
+    RoundParams params2 = params_base; params2.IV = iv2;
+    RoundParams params_sum = params_base; params_sum.IV = iv_sum;
 
     // Проверка один раз
-    mat_t enc, dec;
-    encrypt_block(M, params, cipher.N, 0, cipher.add_variant, cipher.diff_variant, enc);
-    decrypt_block(enc, params, cipher.N, 0, cipher.add_variant, cipher.diff_variant, dec);
+    mat_t enc1, enc2, sum_cipher, dec;
+    encrypt_block(M1, params1, cipher.N, 0, cipher.add_variant, cipher.diff_variant, enc1);
+    encrypt_block(M2, params2, cipher.N, 0, cipher.add_variant, cipher.diff_variant, enc2);
+    homomorphic_add(enc1, enc2, cipher.N, sum_cipher);
+    decrypt_block(sum_cipher, params_sum, cipher.N, 0, cipher.add_variant, cipher.diff_variant, dec);
 
     bool correct = true;
     for (int i=0; i<3; i++)
         for (int j=0; j<3; j++)
-            if (M[i][j] != dec[i][j]) correct = false;
-    Serial.println(correct ? "OK: decrypt == plaintext" : "FAIL: mismatch!");
+            if (modn(M1[i][j] + M2[i][j], cipher.N) != dec[i][j]) correct = false;
+    Serial.println(correct ? "OK: homomorphic decrypt == sum plaintext" : "FAIL: mismatch!");
 
     // === Одна операция ===
-    Serial.println("\n=== Single encryption ===");
+    Serial.println("\n=== Single homomorphic add ===");
     noInterrupts();
     uint32_t t0 = ESP.getCycleCount();
-    encrypt_block(M, params, cipher.N, 0, cipher.add_variant, cipher.diff_variant, enc);
-    uint32_t enc1 = ESP.getCycleCount() - t0;
+    homomorphic_add(enc1, enc2, cipher.N, sum_cipher);
+    uint32_t add1 = ESP.getCycleCount() - t0;
     interrupts();
-    Serial.printf("1 enc: %lu cycles → %.4f µs\n", (unsigned long)enc1, enc1 / (float)ESP.getCpuFreqMHz());
+    Serial.printf("1 add: %lu cycles → %.4f µs\n", (unsigned long)add1, add1 / (float)ESP.getCpuFreqMHz());
 
     // === 5000 enc ===
-    const size_t CHUNKS = 20;
-    const size_t PER_CHUNK = 250;
+    const size_t CHUNKS = 50;
+    const size_t PER_CHUNK = 100;
     const size_t TOTAL_ITER = CHUNKS * PER_CHUNK;
 
-    Serial.println("\n=== 5000 encryptions ===");
-    enc_cyc = 0;
+    Serial.println("\n=== 5000 encryptions (1) ====");
+    enc_cyc1 = 0;
     noInterrupts();
     t0 = ESP.getCycleCount();
     for (size_t c = 0; c < CHUNKS; c++) {
         for (size_t i = 0; i < PER_CHUNK; i++) {
-            encrypt_block(M, params, cipher.N, 0, cipher.add_variant, cipher.diff_variant, enc);
+            encrypt_block(M1, params1, cipher.N, 0, cipher.add_variant, cipher.diff_variant, enc1);
         }
         interrupts(); 
         yield(); 
         esp_task_wdt_reset();  // дополнительный сброс WDT
+        delay(1); // Дополнительная пауза для стабильности
         noInterrupts();
     }
-    uint32_t total_enc = ESP.getCycleCount() - t0;
+    uint32_t total_enc1 = ESP.getCycleCount() - t0;
     interrupts();
 
-    float tus_enc = total_enc / (float)ESP.getCpuFreqMHz();
-    Serial.printf("Total enc: %lu cycles → %.2f µs\n", (unsigned long)total_enc, tus_enc);
-    Serial.printf("Avg enc:   %.4f µs/blk\n", tus_enc / TOTAL_ITER);
+    float tus_enc1 = total_enc1 / (float)ESP.getCpuFreqMHz();
+    Serial.printf("Total enc1: %lu cycles → %.2f µs\n", (unsigned long)total_enc1, tus_enc1);
+    Serial.printf("Avg enc1:   %.4f µs/blk\n", tus_enc1 / TOTAL_ITER);
+
+    Serial.println("\n=== 5000 encryptions (2) ====");
+    enc_cyc2 = 0;
+    noInterrupts();
+    t0 = ESP.getCycleCount();
+    for (size_t c = 0; c < CHUNKS; c++) {
+        for (size_t i = 0; i < PER_CHUNK; i++) {
+            encrypt_block(M2, params2, cipher.N, 0, cipher.add_variant, cipher.diff_variant, enc2);
+        }
+        interrupts(); 
+        yield(); 
+        esp_task_wdt_reset();  // дополнительный сброс WDT
+        delay(1); // Дополнительная пауза для стабильности
+        noInterrupts();
+    }
+    uint32_t total_enc2 = ESP.getCycleCount() - t0;
+    interrupts();
+
+    float tus_enc2 = total_enc2 / (float)ESP.getCpuFreqMHz();
+    Serial.printf("Total enc2: %lu cycles → %.2f µs\n", (unsigned long)total_enc2, tus_enc2);
+    Serial.printf("Avg enc2:   %.4f µs/blk\n", tus_enc2 / TOTAL_ITER);
+
+    // === 5000 homomorphic adds ===
+    Serial.println("\n=== 5000 homomorphic adds ====");
+    hom_add_cyc = 0;
+    noInterrupts();
+    t0 = ESP.getCycleCount();
+    for (size_t c = 0; c < CHUNKS; c++) {
+        for (size_t i = 0; i < PER_CHUNK; i++) {
+            homomorphic_add(enc1, enc2, cipher.N, sum_cipher);
+        }
+        interrupts(); 
+        yield(); 
+        esp_task_wdt_reset();  // дополнительный сброс WDT
+        delay(1); // Дополнительная пауза для стабильности
+        noInterrupts();
+    }
+    uint32_t total_add = ESP.getCycleCount() - t0;
+    interrupts();
+
+    float tus_add = total_add / (float)ESP.getCpuFreqMHz();
+    Serial.printf("Total add: %lu cycles → %.2f µs\n", (unsigned long)total_add, tus_add);
+    Serial.printf("Avg add:   %.4f µs/blk\n", tus_add / TOTAL_ITER);
 
     // === 5000 dec ===
-    Serial.println("\n=== 5000 decryptions ===");
+    Serial.println("\n=== 5000 decryptions (sum) ====");
     dec_cyc = 0;
     noInterrupts();
     t0 = ESP.getCycleCount();
     for (size_t c = 0; c < CHUNKS; c++) {
         for (size_t i = 0; i < PER_CHUNK; i++) {
-            decrypt_block(enc, params, cipher.N, 0, cipher.add_variant, cipher.diff_variant, dec);
+            decrypt_block(sum_cipher, params_sum, cipher.N, 0, cipher.add_variant, cipher.diff_variant, dec);
         }
         interrupts(); 
         yield(); 
-        esp_task_wdt_reset();
+        esp_task_wdt_reset();  // дополнительный сброс WDT
+        delay(1); // Дополнительная пауза для стабильности
         noInterrupts();
     }
     uint32_t total_dec = ESP.getCycleCount() - t0;
@@ -515,11 +618,16 @@ static void run_test() {
     Serial.printf("Avg dec:   %.4f µs/blk\n", tus_dec / TOTAL_ITER);
 
     // Throughput
-    Serial.println("\n=== Throughput (9 bytes) ===");
-    Serial.printf("ENC: %.4f µs/byte | %.1f bytes/sec\n",
-                  tus_enc / (TOTAL_ITER * 9.0),
-                  (TOTAL_ITER * 9.0) / (tus_enc / 1000000.0));
-
+    Serial.println("\n=== Throughput (9 bytes) ====");
+    Serial.printf("ENC1: %.4f µs/byte | %.1f bytes/sec\n",
+                  tus_enc1 / (TOTAL_ITER * 9.0),
+                  (TOTAL_ITER * 9.0) / (tus_enc1 / 1000000.0));
+    Serial.printf("ENC2: %.4f µs/byte | %.1f bytes/sec\n",
+                  tus_enc2 / (TOTAL_ITER * 9.0),
+                  (TOTAL_ITER * 9.0) / (tus_enc2 / 1000000.0));
+    Serial.printf("HOM ADD: %.4f µs/byte | %.1f bytes/sec\n",
+                  tus_add / (TOTAL_ITER * 9.0),
+                  (TOTAL_ITER * 9.0) / (tus_add / 1000000.0));
     Serial.printf("DEC: %.4f µs/byte | %.1f bytes/sec\n",
                   tus_dec / (TOTAL_ITER * 9.0),
                   (TOTAL_ITER * 9.0) / (tus_dec / 1000000.0));
@@ -531,7 +639,7 @@ void setup() {
     Serial.begin(115200);
     while (!Serial) delay(10);
     delay(2000);
-    Serial.println("\n=== RLHABC 9-byte latency benchmark ===");
+    Serial.println("\n=== RLHABC HOMOMORPHIC 9-byte latency benchmark ====");
     run_test();
 }
 
