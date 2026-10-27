@@ -4,3 +4,26 @@
 .vscode/launch.json
 .vscode/ipch
 federated/federated_weights.cpp
+__pycache__/
+*.py[cod]
+tools/rlhabc_operation_estimator/experiments/
+
+# Local research and generated files outside the published project tree.
+/data/
+/источники/
+/*.py
+/*.cpp
+/*.docx
+/su-scholar-codex.toml
+/md_ckill/
+/rlhabc3x3/
+/samat's_scripts/
+/tools/
+
+# Local ESP32 experiments added after the published snapshot.
+/lib/rlhabc2x2/
+/src/1_federated_wifi_train.cpp
+/src/federated_power_2/
+/src/main.cpp
+/src/rlhabc_benchmark/
+/src/speck_server0_final.py
