@@ -1,11 +1,11 @@
-# RLHABC на ESP32-S3
+# RLHABC on ESP32-S3
 
-Репозиторий содержит прошивки для ESP32-S3 на Arduino и две Python-реализации RLHABC для экспериментов:
+This repository contains Arduino firmware for ESP32-S3 and two Python packages for RLHABC experiments:
 
-- `rlhabc/` — базовая реализация шифрования и расшифрования блоков 3×3, генерации параметров раундов и демонстрация работы с числами с плавающей точкой.
-- `rlhabc2/` — отдельная копия той же реализации. Её демонстрация отличается входными числами и выдаёт ошибку при переполнении фиксированной разрядности, тогда как демонстрация `rlhabc/` отбрасывает перенос.
+- `rlhabc/` implements encryption and decryption of 3×3 blocks, round-parameter generation, and a floating-point demonstration.
+- `rlhabc2/` is a separate copy of the same cipher. Its floating-point demonstration uses different input values and raises an error on fixed-width overflow; the `rlhabc/` demonstration discards the final carry.
 
-Обе Python-папки используют NumPy. Примеры запуска из корня проекта:
+Both Python packages require NumPy. Run their examples from the project root:
 
 ```powershell
 python -m pip install numpy
@@ -13,12 +13,12 @@ python -m rlhabc.float_block_demo
 python -m rlhabc2.float_block_demo
 ```
 
-## Подключение ESP32 через PlatformIO
+## Connect and program the ESP32 with PlatformIO
 
-1. Установите Visual Studio Code и расширение **PlatformIO IDE**.
-2. Откройте в VS Code корневую папку репозитория, где находится `platformio.ini`. Дождитесь установки платформы `espressif32` и пакетов Arduino.
-3. Подключите плату **ESP32-S3-DevKitC-1 N16R8V** кабелем USB с передачей данных. При необходимости выберите порт в PlatformIO.
-4. Выберите нужное окружение из `platformio.ini` и выполните сборку и загрузку. Например, для основной демонстрации:
+1. Install Visual Studio Code and the **PlatformIO IDE** extension.
+2. Open the repository root (the folder containing `platformio.ini`) in VS Code. Let PlatformIO install the `espressif32` platform and Arduino packages.
+3. Connect an **ESP32-S3-DevKitC-1 N16R8V** board with a data-capable USB cable. Select its serial port in PlatformIO if necessary.
+4. Select an environment from `platformio.ini`, then build and upload it. For the `main` environment, run:
 
 ```powershell
 pio run -e main
@@ -26,4 +26,4 @@ pio run -e main -t upload
 pio device monitor -b 115200
 ```
 
-Команды выполняются в терминале, где доступен PlatformIO Core (`pio`). В VS Code те же действия доступны через **PlatformIO: Build**, **Upload** и **Monitor**. Для других экспериментов замените `main` на нужное имя окружения из `platformio.ini`; каждый вариант прошивки собирается отдельно.
+Run these commands in a terminal where PlatformIO Core (`pio`) is available. In VS Code, you can also use **PlatformIO: Build**, **Upload**, and **Monitor**. To build another firmware example, replace `main` with its environment name from `platformio.ini`. Build one environment at a time.
