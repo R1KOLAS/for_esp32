@@ -1,0 +1,58 @@
+{
+  "weights": 4664,
+  "modulus": 4294049777,
+  "plaintext_sha256": "971f8833e161dcd3607e76f88f1dca23b6e47b64b98e5187e77781d6538bc8d6",
+  "rounds": {
+    "2": {
+      "1": {
+        "file": "ciphertext_v1.bin",
+        "bytes": 167904,
+        "sha256": "c2cb4bbb17b158296b372e3a511d06f44534826caf43cd8295d71403c94764dc"
+      },
+      "3": {
+        "file": "ciphertext_v3.bin",
+        "bytes": 167904,
+        "sha256": "ea85fb018d94dbf2de45e3735ed35c64d3595ca66deb26e433327a2bfd411bf1"
+      },
+      "4": {
+        "file": "ciphertext_v4.bin",
+        "bytes": 167904,
+        "sha256": "91fa4b4a1bbb3d57444de2ee279997dcf50663bc21756e5e52c9dc50ee3dc9bd"
+      }
+    },
+    "3": {
+      "1": {
+        "file": "ciphertext_v1_r3.bin",
+        "bytes": 167904,
+        "sha256": "57d10f967eba251da3ec016bddfd9a28d8684b21d5daaf18db23140d6b8c56d1"
+      },
+      "3": {
+        "file": "ciphertext_v3_r3.bin",
+        "bytes": 167904,
+        "sha256": "2efb6f3da092b8769ebfff5b5df3ef078d88d6bef84dd140c6cc0f67a4df2007"
+      },
+      "4": {
+        "file": "ciphertext_v4_r3.bin",
+        "bytes": 167904,
+        "sha256": "af8610aecd935f94fd9083b92012fc87d63487ec1d3229df418861fd44d540bc"
+      }
+    },
+    "4": {
+      "1": {
+        "file": "ciphertext_v1_r4.bin",
+        "bytes": 167904,
+        "sha256": "f4445002377cfcde983e326310fa9a5208b73f4e57e12e2f94fdf9ae1ede5745"
+      },
+      "3": {
+        "file": "ciphertext_v3_r4.bin",
+        "bytes": 167904,
+        "sha256": "56f791ac37b5f1b5755af7a4949cc1bf1ac15b6dd552fcadce41dd5c6ee357b6"
+      },
+      "4": {
+        "file": "ciphertext_v4_r4.bin",
+        "bytes": 167904,
+        "sha256": "18d7251af41329d909a7a04e424aae57a2e89db8654d03ed67b950bda92b9d93"
+      }
+    }
+  }
+}

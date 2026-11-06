@@ -159,11 +159,20 @@ static void cross(const std::array<int64_t, 3>& u, const std::array<int64_t, 3>&
 }
 
 static void add_round_key(mat_t& M, const mat_t& RK, const mat_t& IV, int64_t n, int variant) {
+#if !defined(RLHABC_BENCH_ADD_VARIANT) || RLHABC_BENCH_ADD_VARIANT == 1
     if (variant == 1) {
         elemwise_mul_add(M, RK, IV, M, n);
-    } else if (variant == 2) {
+        return;
+    }
+#endif
+#if !defined(RLHABC_BENCH_ADD_VARIANT) || RLHABC_BENCH_ADD_VARIANT == 2
+    if (variant == 2) {
         elemwise_mul_add(RK, IV, M, M, n);
-    } else if (variant == 3) {
+        return;
+    }
+#endif
+#if !defined(RLHABC_BENCH_ADD_VARIANT) || RLHABC_BENCH_ADD_VARIANT == 3
+    if (variant == 3) {
         for (int j = 0; j < 3; ++j) {
             std::array<int64_t, 3> rk_col = {RK[0][j], RK[1][j], RK[2][j]};
             std::array<int64_t, 3> iv_col = {IV[0][j], IV[1][j], IV[2][j]};
@@ -173,10 +182,13 @@ static void add_round_key(mat_t& M, const mat_t& RK, const mat_t& IV, int64_t n,
                 M[i][j] = modn(cross_val[i] + M[i][j], n);
             }
         }
+        return;
     }
+#endif
 }
 
 static void inv_add_round_key(mat_t& C, const mat_t& RK, const mat_t& IV, int64_t n, int variant) {
+#if !defined(RLHABC_BENCH_ADD_VARIANT) || RLHABC_BENCH_ADD_VARIANT == 1
     if (variant == 1) {
         mat_t rk_inv;
         elemwise_inv(RK, rk_inv, n);
@@ -187,13 +199,21 @@ static void inv_add_round_key(mat_t& C, const mat_t& RK, const mat_t& IV, int64_
             }
         }
         elemwise_sub_mul(temp, rk_inv, C, n);
-    } else if (variant == 2) {
+        return;
+    }
+#endif
+#if !defined(RLHABC_BENCH_ADD_VARIANT) || RLHABC_BENCH_ADD_VARIANT == 2
+    if (variant == 2) {
         for (int i = 0; i < 3; ++i) {
             for (int j = 0; j < 3; ++j) {
                 C[i][j] = modn(C[i][j] - mul_mod(RK[i][j], IV[i][j], n), n);
             }
         }
-    } else if (variant == 3) {
+        return;
+    }
+#endif
+#if !defined(RLHABC_BENCH_ADD_VARIANT) || RLHABC_BENCH_ADD_VARIANT == 3
+    if (variant == 3) {
         for (int j = 0; j < 3; ++j) {
             std::array<int64_t, 3> rk_col = {RK[0][j], RK[1][j], RK[2][j]};
             std::array<int64_t, 3> iv_col = {IV[0][j], IV[1][j], IV[2][j]};
@@ -203,7 +223,9 @@ static void inv_add_round_key(mat_t& C, const mat_t& RK, const mat_t& IV, int64_
                 C[i][j] = modn(C[i][j] - cross_val[i], n);
             }
         }
+        return;
     }
+#endif
 }
 
 static void permute(const mat_t& M, const perm_t& pi, mat_t& out) {
@@ -236,38 +258,80 @@ static void inv_permute(const mat_t& C, const perm_t& pi, mat_t& out) {
     }
 }
 
+static int64_t flat_get(const mat_t& values, int index) {
+    return values[index / 3][index % 3];
+}
+
+static void psumk_passes(const mat_t& input, const mat_t& alpha, const mat_t& beta,
+                         mat_t& out, int64_t n, bool inverse) {
+    std::array<int64_t, 9> values;
+    for (int k = 0; k < 9; ++k) values[k] = flat_get(input, k);
+
+    if (inverse) {
+        for (int k = 0; k < 8; ++k) {
+            values[k] = modn(values[k] - mul_mod(flat_get(beta, k), values[k + 1], n), n);
+        }
+        for (int k = 8; k > 0; --k) {
+            values[k] = modn(values[k] - mul_mod(flat_get(alpha, k - 1), values[k - 1], n), n);
+        }
+    } else {
+        for (int k = 1; k < 9; ++k) {
+            values[k] = modn(values[k] + mul_mod(flat_get(alpha, k - 1), values[k - 1], n), n);
+        }
+        for (int k = 7; k >= 0; --k) {
+            values[k] = modn(values[k] + mul_mod(flat_get(beta, k), values[k + 1], n), n);
+        }
+    }
+
+    for (int k = 0; k < 9; ++k) out[k / 3][k % 3] = values[k];
+}
+
 static void diffuse(const mat_t& M, const std::vector<mat_t>& DM_pack, mat_t& out, int64_t n, int variant) {
+#if !defined(RLHABC_BENCH_DIFF_VARIANT) || RLHABC_BENCH_DIFF_VARIANT == 1
     if (variant == 1) {
         mat_t tmp;
         matmul_mod(DM_pack[1], M, tmp, n);
         matmul_mod(tmp, DM_pack[0], out, n);
-    } else if (variant == 2) {
-        mat_t tmp, tmp_t;
-        matmul_mod(DM_pack[0], M, tmp, n);
-        for (int i = 0; i < 3; ++i) {
-            for (int j = 0; j < 3; ++j) {
-                tmp_t[i][j] = tmp[j][i];
-            }
-        }
-        matmul_mod(tmp_t, DM_pack[2], out, n);
+        return;
     }
+#endif
+#if !defined(RLHABC_BENCH_DIFF_VARIANT) || RLHABC_BENCH_DIFF_VARIANT == 3
+    if (variant == 3) {
+        matmul_mod(M, DM_pack[0], out, n);
+        return;
+    }
+#endif
+#if !defined(RLHABC_BENCH_DIFF_VARIANT) || RLHABC_BENCH_DIFF_VARIANT == 4
+    if (variant == 4) {
+        psumk_passes(M, DM_pack[0], DM_pack[1], out, n, false);
+        return;
+    }
+#endif
+    out = M;
 }
 
 static void inv_diffuse(const mat_t& C, const std::vector<mat_t>& DM_pack, mat_t& out, int64_t n, int variant) {
+#if !defined(RLHABC_BENCH_DIFF_VARIANT) || RLHABC_BENCH_DIFF_VARIANT == 1
     if (variant == 1) {
         mat_t tmp;
         matmul_mod(DM_pack[0], C, tmp, n);
         matmul_mod(tmp, DM_pack[1], out, n);
-    } else if (variant == 2) {
-        mat_t tmp, tmp_t;
-        matmul_mod(C, DM_pack[3], tmp, n);
-        for (int i = 0; i < 3; ++i) {
-            for (int j = 0; j < 3; ++j) {
-                tmp_t[i][j] = tmp[j][i];
-            }
-        }
-        matmul_mod(DM_pack[1], tmp_t, out, n);
+        return;
     }
+#endif
+#if !defined(RLHABC_BENCH_DIFF_VARIANT) || RLHABC_BENCH_DIFF_VARIANT == 3
+    if (variant == 3) {
+        matmul_mod(C, DM_pack[1], out, n);
+        return;
+    }
+#endif
+#if !defined(RLHABC_BENCH_DIFF_VARIANT) || RLHABC_BENCH_DIFF_VARIANT == 4
+    if (variant == 4) {
+        psumk_passes(C, DM_pack[0], DM_pack[1], out, n, true);
+        return;
+    }
+#endif
+    out = C;
 }
 
 static void sha256_parts(std::initializer_list<std::pair<const uint8_t*, size_t>> parts, uint8_t out[32]) {
@@ -386,6 +450,21 @@ static void matrix_from_prg(BytePRG& prg, int64_t n, size_t word_bytes, mat_t& o
     }
 }
 
+static void psumk_coefficients_from_prg(BytePRG& prg, mat_t& alpha, mat_t& beta) {
+    uint8_t raw[32];
+    prg.get_bytes(raw, sizeof(raw));
+    alpha = {{{0}}};
+    beta = {{{0}}};
+    for (int index = 0; index < 16; ++index) {
+        int64_t value = static_cast<int64_t>(
+            (static_cast<uint16_t>(raw[index * 2]) << 8) | raw[index * 2 + 1]
+        ) | 1;
+        mat_t& target = index < 8 ? alpha : beta;
+        int position = index < 8 ? index : index - 8;
+        target[position / 3][position % 3] = value;
+    }
+}
+
 static void make_permutation(BytePRG& prg, perm_t& out) {
     uint8_t ks[9];
     prg.get_bytes(ks, sizeof(ks));
@@ -439,6 +518,7 @@ bool generate_round_params(const uint8_t* SK, size_t sk_len, const uint8_t* nonc
 
     for (int r = 0; r < nr; ++r) {
         bool ok = false;
+#if !defined(RLHABC_BENCH_DIFF_VARIANT) || RLHABC_BENCH_DIFF_VARIANT == 1
         if (diff_variant == 1) {
             for (int tries = 0; tries < 10000; ++tries) {
                 mat_t dm;
@@ -454,31 +534,33 @@ bool generate_round_params(const uint8_t* SK, size_t sk_len, const uint8_t* nonc
                     yield();
                 }
             }
-        } else if (diff_variant == 2) {
-            for (int tries = 0; tries < 10000; ++tries) {
-                mat_t dm1;
-                matrix_from_prg(prg_dm, N, word_bytes, dm1);
-                if (!is_invertible_mod(dm1, N)) {
-                    if ((tries & 0x3F) == 0) yield();
-                    continue;
-                }
-                mat_t dm2;
-                matrix_from_prg(prg_dm, N, word_bytes, dm2);
-                if (!is_invertible_mod(dm2, N)) {
-                    if ((tries & 0x3F) == 0) yield();
-                    continue;
-                }
-                mat_t dm1_inv;
-                mat_t dm2_inv;
-                inv_3x3_mod(dm1, dm1_inv, N);
-                inv_3x3_mod(dm2, dm2_inv, N);
-                params->DM.push_back({dm1, dm1_inv, dm2, dm2_inv});
-                ok = true;
-                break;
-            }
-        } else {
-            return false;
         }
+#endif
+#if !defined(RLHABC_BENCH_DIFF_VARIANT) || RLHABC_BENCH_DIFF_VARIANT == 3
+        if (diff_variant == 3) {
+            for (int tries = 0; tries < 10000; ++tries) {
+                mat_t dm;
+                matrix_from_prg(prg_dm, N, word_bytes, dm);
+                if (is_invertible_mod(dm, N)) {
+                    mat_t dm_inv;
+                    inv_3x3_mod(dm, dm_inv, N);
+                    params->DM.push_back({dm, dm_inv});
+                    ok = true;
+                    break;
+                }
+                if ((tries & 0x3F) == 0) yield();
+            }
+        }
+#endif
+#if !defined(RLHABC_BENCH_DIFF_VARIANT) || RLHABC_BENCH_DIFF_VARIANT == 4
+        if (diff_variant == 4) {
+            mat_t alpha;
+            mat_t beta;
+            psumk_coefficients_from_prg(prg_dm, alpha, beta);
+            params->DM.push_back({alpha, beta});
+            ok = true;
+        }
+#endif
         if (!ok) return false;
     }
 
@@ -487,10 +569,12 @@ bool generate_round_params(const uint8_t* SK, size_t sk_len, const uint8_t* nonc
         for (int tries = 0; tries < 10000; ++tries) {
             mat_t rk;
             matrix_from_prg(prg_rk, N, word_bytes, rk);
+#if !defined(RLHABC_BENCH_ADD_VARIANT) || RLHABC_BENCH_ADD_VARIANT == 1
             if (add_variant == 1 && !is_elemwise_invertible(rk, N)) {
                 if ((tries & 0x3F) == 0) yield();
                 continue;
             }
+#endif
             params->RK.push_back(rk);
             ok = true;
             break;
