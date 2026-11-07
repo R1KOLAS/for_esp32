@@ -134,7 +134,7 @@ def _psumk_passes(M: np.ndarray, alpha: np.ndarray, beta: np.ndarray, n: int, in
 
 
 def diffuse(M: np.ndarray, DM_pack: tuple[np.ndarray, ...], n: int, variant: int) -> np.ndarray:
-    """Diffusion variants: classic v1, Lite v3, and PSumK v4."""
+    """Diffusion variants: classic v1, Lite v2, and PSumK v3."""
     _require_3x3(M, "M")
     if variant == 1:
         DM, DM_inv = DM_pack
@@ -142,18 +142,18 @@ def diffuse(M: np.ndarray, DM_pack: tuple[np.ndarray, ...], n: int, variant: int
         _require_3x3(DM_inv, "DM_inv")
         tmp = matmul_mod(DM_inv, M, n)
         return matmul_mod(tmp, DM, n)
-    if variant == 3:
+    if variant == 2:
         DM, _DM_inv = DM_pack
         _require_3x3(DM, "DM")
         return matmul_mod(M, DM, n)
-    if variant == 4:
+    if variant == 3:
         alpha, beta = DM_pack
         return _psumk_passes(M, alpha, beta, n, inverse=False)
-    raise ValueError("Diffusion variant must be 1, 3, or 4")
+    raise ValueError("Diffusion variant must be 1, 2, or 3")
 
 
 def inv_diffuse(C: np.ndarray, DM_pack: tuple[np.ndarray, ...], n: int, variant: int) -> np.ndarray:
-    """Inverse diffusion variants: classic v1, Lite v3, and PSumK v4."""
+    """Inverse diffusion variants: classic v1, Lite v2, and PSumK v3."""
     _require_3x3(C, "C")
     if variant == 1:
         DM, DM_inv = DM_pack
@@ -161,12 +161,12 @@ def inv_diffuse(C: np.ndarray, DM_pack: tuple[np.ndarray, ...], n: int, variant:
         _require_3x3(DM_inv, "DM_inv")
         tmp = matmul_mod(DM, C, n)
         return matmul_mod(tmp, DM_inv, n)
-    if variant == 3:
+    if variant == 2:
         _DM, DM_inv = DM_pack
         _require_3x3(DM_inv, "DM_inv")
         return matmul_mod(C, DM_inv, n)
-    if variant == 4:
+    if variant == 3:
         alpha, beta = DM_pack
         return _psumk_passes(C, alpha, beta, n, inverse=True)
-    raise ValueError("Diffusion variant must be 1, 3, or 4")
+    raise ValueError("Diffusion variant must be 1, 2, or 3")
 

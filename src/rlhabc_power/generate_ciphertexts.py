@@ -19,7 +19,7 @@ DATA = Path(__file__).resolve().parent / "data"
 WEIGHTS = ROOT / "src" / "main" / "weights_q.h"
 N = 65537 * 65521
 ROUND_COUNTS = (2, 3, 4)
-VARIANTS = (1, 3, 4)
+VARIANTS = (1, 2, 3)
 SECRET = b"\x01" * 32
 NONCE = b"\x02" * 16
 
@@ -100,7 +100,7 @@ def parameters(variant: int, rounds: int):
 
     diffusion = []
     for _ in range(rounds):
-        if variant in (1, 3):
+        if variant in (1, 2):
             diffusion.append(invertible_matrix(dm_prg))
         else:
             raw = dm_prg.get(32)
@@ -124,7 +124,7 @@ def diffuse(block: list[int], params, variant: int) -> list[int]:
     if variant == 1:
         dm, dm_inverse = params
         return multiply(multiply(dm_inverse, block), dm)
-    if variant == 3:
+    if variant == 2:
         dm, _dm_inverse = params
         return multiply(block, dm)
     alpha, beta = params

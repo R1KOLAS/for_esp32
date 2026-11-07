@@ -1,6 +1,6 @@
 # RLHABC: Python and ESP32-S3
 
-This repository contains a Python implementation of the 3×3 RLHABC cipher and matching ESP32-S3 firmware for measuring encryption and decryption of quantized weights. It includes three diffusion variants: classic v1, Lite v3, and PSumK v4. The excluded diffusion v2 has no Python implementation or ESP32 build in the published project. The code and fixed measurement key are for experiments, not production security.
+This repository contains a Python implementation of the 3×3 RLHABC cipher and matching ESP32-S3 firmware for measuring encryption and decryption of quantized weights. It includes three diffusion variants: classic v1, Lite v2, and PSumK v3. The code and fixed measurement key are for experiments, not production security.
 
 ## Project layout
 
@@ -24,8 +24,8 @@ A secret key and nonce deterministically generate round keys (`RK`), offsets (`I
 | Diffusion | Formula / operation | Inverse used for decryption |
 | --- | --- | --- |
 | v1 classic | `DM⁻¹ × M × DM` | `DM × C × DM⁻¹` |
-| v3 Lite | `M × DM` | `C × DM⁻¹` |
-| v4 PSumK | Forward prefix pass with coefficients `α`, then backward pass with `β` over the nine cells. | Undo the backward pass, then the forward pass. |
+| v2 Lite | `M × DM` | `C × DM⁻¹` |
+| v3 PSumK | Forward prefix pass with coefficients `α`, then backward pass with `β` over the nine cells. | Undo the backward pass, then the forward pass. |
 
 All arithmetic in these operations is modulo `N`. For PSumK, the forward pass updates cell `k` with `α[k−1] × cell[k−1]` for `k = 1…8`; the backward pass updates cell `k` with `β[k] × cell[k+1]` for `k = 7…0`. The round parameter index for block `i` and round `r` is `(i + r) % nr`.
 
@@ -39,7 +39,7 @@ python -m pip install -r requirements.txt
 python -m examples.encrypt_add_decrypt
 ```
 
-The example encrypts the integers `301759` and `101791` using separate IV sets and shared key, permutations, and diffusion. It adds their ciphertext matrices modulo `N`, decrypts with the sum of the IV sets, propagates byte carries, and checks the result against `403550`. It runs v1, v3, and v4 with 2, 3, and 4 rounds and prints `True` for all nine comparisons. The example uses block-level functions to set the independent IVs; the public `RLHABC.encrypt()` API returns a payload with a nonce and ciphertext for ordinary encrypt/decrypt use.
+The example encrypts the integers `301759` and `101791` using separate IV sets and shared key, permutations, and diffusion. It adds their ciphertext matrices modulo `N`, decrypts with the sum of the IV sets, propagates byte carries, and checks the result against `403550`. It runs v1, v2, and v3 with 2, 3, and 4 rounds and prints `True` for all nine comparisons. The example uses block-level functions to set the independent IVs; the public `RLHABC.encrypt()` API returns a payload with a nonce and ciphertext for ordinary encrypt/decrypt use.
 
 For a direct round trip from the `python` directory:
 
@@ -47,7 +47,7 @@ For a direct round trip from the `python` directory:
 import os
 from rlhabc3x3 import RLHABC
 
-cipher = RLHABC(65537, 65521, nr=3, add_variant=1, diff_variant=3)
+cipher = RLHABC(65537, 65521, nr=3, add_variant=1, diff_variant=2)
 secret_key = os.urandom(32)
 payload = cipher.encrypt(b"Hello RLHABC", secret_key)
 assert cipher.decrypt(payload, secret_key) == b"Hello RLHABC"
@@ -60,20 +60,20 @@ Install PlatformIO Core or the PlatformIO extension for VS Code. Open the reposi
 | Rounds | Diffusion | Encrypt environment | Decrypt environment |
 | ---: | --- | --- | --- |
 | 2 | v1 classic | `rlhabc_power_v1_dminv_m_dm_enc` | `rlhabc_power_v1_dminv_m_dm_dec` |
-| 2 | v3 Lite | `rlhabc_power_v3_m_dm_enc` | `rlhabc_power_v3_m_dm_dec` |
-| 2 | v4 PSumK | `rlhabc_power_v4_psumk_enc` | `rlhabc_power_v4_psumk_dec` |
+| 2 | v2 Lite | `rlhabc_power_v2_m_dm_enc` | `rlhabc_power_v2_m_dm_dec` |
+| 2 | v3 PSumK | `rlhabc_power_v3_psumk_enc` | `rlhabc_power_v3_psumk_dec` |
 | 3 | v1 classic | `rlhabc_power_v1_dminv_m_dm_r3_enc` | `rlhabc_power_v1_dminv_m_dm_r3_dec` |
-| 3 | v3 Lite | `rlhabc_power_v3_m_dm_r3_enc` | `rlhabc_power_v3_m_dm_r3_dec` |
-| 3 | v4 PSumK | `rlhabc_power_v4_psumk_r3_enc` | `rlhabc_power_v4_psumk_r3_dec` |
+| 3 | v2 Lite | `rlhabc_power_v2_m_dm_r3_enc` | `rlhabc_power_v2_m_dm_r3_dec` |
+| 3 | v3 PSumK | `rlhabc_power_v3_psumk_r3_enc` | `rlhabc_power_v3_psumk_r3_dec` |
 | 4 | v1 classic | `rlhabc_power_v1_dminv_m_dm_r4_enc` | `rlhabc_power_v1_dminv_m_dm_r4_dec` |
-| 4 | v3 Lite | `rlhabc_power_v3_m_dm_r4_enc` | `rlhabc_power_v3_m_dm_r4_dec` |
-| 4 | v4 PSumK | `rlhabc_power_v4_psumk_r4_enc` | `rlhabc_power_v4_psumk_r4_dec` |
+| 4 | v2 Lite | `rlhabc_power_v2_m_dm_r4_enc` | `rlhabc_power_v2_m_dm_r4_dec` |
+| 4 | v3 PSumK | `rlhabc_power_v3_psumk_r4_enc` | `rlhabc_power_v3_psumk_r4_dec` |
 
 For example, to build, upload, and monitor the three-round Lite decryption firmware:
 
 ```powershell
-pio run -e rlhabc_power_v3_m_dm_r3_dec
-pio run -e rlhabc_power_v3_m_dm_r3_dec -t upload
+pio run -e rlhabc_power_v2_m_dm_r3_dec
+pio run -e rlhabc_power_v2_m_dm_r3_dec -t upload
 pio device monitor -b 115200
 ```
 
@@ -88,8 +88,8 @@ python -B src/rlhabc_power/generate_ciphertexts.py
 PlatformIO does not track changes to files included with assembler `.incbin`. Clean the affected `_dec` environment before rebuilding it after regeneration:
 
 ```powershell
-pio run -e rlhabc_power_v3_m_dm_r3_dec -t clean
-pio run -e rlhabc_power_v3_m_dm_r3_dec
+pio run -e rlhabc_power_v2_m_dm_r3_dec -t clean
+pio run -e rlhabc_power_v2_m_dm_r3_dec
 ```
 
 See [the firmware measurement guide](src/rlhabc_power/README.md) for the trigger, power-measurement setup, and recorded board timings. Those timings are single-run checks; electrical energy requires current and supply-voltage measurements from an external instrument.

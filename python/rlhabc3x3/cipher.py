@@ -195,7 +195,7 @@ def _encrypt_block(
                 show_stats=show_stats,
             )
             if show_keys:
-                if diff_variant in {1, 3}:
+                if diff_variant in {1, 2}:
                     dm, _dm_inv = params.DM[idx]
                     trace(prefix, f"DM[{idx}]", dm, n, show_stats=show_stats)
                 else:
@@ -242,7 +242,7 @@ def _decrypt_block(
         if do_trace:
             trace(prefix, f"after inv_Diffusion r={r}", temp, n, show_stats=show_stats)
             if show_keys:
-                if diff_variant in {1, 3}:
+                if diff_variant in {1, 2}:
                     dm, _dm_inv = params.DM[idx]
                     trace(prefix, f"DM[{idx}]", dm, n, show_stats=show_stats)
                 else:
@@ -286,8 +286,8 @@ class RLHABC:
             raise ValueError("N too large for int64 matrix storage")
         if self.nr <= 0:
             raise ValueError("nr must be positive")
-        if self.diff_variant not in (1, 3, 4):
-            raise ValueError("diff_variant must be 1, 3, or 4")
+        if self.diff_variant not in (1, 2, 3):
+            raise ValueError("diff_variant must be 1, 2, or 3")
 
     def encrypt(
         self,

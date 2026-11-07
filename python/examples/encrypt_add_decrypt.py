@@ -18,7 +18,7 @@ SECOND = 101_791
 SECRET_KEY = b"\x01" * 32
 NONCE = b"\x02" * 16
 ROUNDS = (2, 3, 4)
-DIFFUSION = ((1, "classic"), (3, "Lite"), (4, "PSumK"))
+DIFFUSION = ((1, "classic"), (2, "Lite"), (3, "PSumK"))
 
 
 def _recover_int32(block: np.ndarray, *, carry: bool) -> int:

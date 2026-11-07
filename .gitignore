@@ -45,4 +45,4 @@
 !/src/rlhabc_power/data/
 /src/rlhabc_power/data/*
 !/src/rlhabc_power/data/manifest.json
-!/src/rlhabc_power/data/ciphertext_*.bin
+!/src/rlhabc_power/data/ciphertext_v[123]*.bin

@@ -295,14 +295,14 @@ static void diffuse(const mat_t& M, const std::vector<mat_t>& DM_pack, mat_t& ou
         return;
     }
 #endif
-#if !defined(RLHABC_BENCH_DIFF_VARIANT) || RLHABC_BENCH_DIFF_VARIANT == 3
-    if (variant == 3) {
+#if !defined(RLHABC_BENCH_DIFF_VARIANT) || RLHABC_BENCH_DIFF_VARIANT == 2
+    if (variant == 2) {
         matmul_mod(M, DM_pack[0], out, n);
         return;
     }
 #endif
-#if !defined(RLHABC_BENCH_DIFF_VARIANT) || RLHABC_BENCH_DIFF_VARIANT == 4
-    if (variant == 4) {
+#if !defined(RLHABC_BENCH_DIFF_VARIANT) || RLHABC_BENCH_DIFF_VARIANT == 3
+    if (variant == 3) {
         psumk_passes(M, DM_pack[0], DM_pack[1], out, n, false);
         return;
     }
@@ -319,14 +319,14 @@ static void inv_diffuse(const mat_t& C, const std::vector<mat_t>& DM_pack, mat_t
         return;
     }
 #endif
-#if !defined(RLHABC_BENCH_DIFF_VARIANT) || RLHABC_BENCH_DIFF_VARIANT == 3
-    if (variant == 3) {
+#if !defined(RLHABC_BENCH_DIFF_VARIANT) || RLHABC_BENCH_DIFF_VARIANT == 2
+    if (variant == 2) {
         matmul_mod(C, DM_pack[1], out, n);
         return;
     }
 #endif
-#if !defined(RLHABC_BENCH_DIFF_VARIANT) || RLHABC_BENCH_DIFF_VARIANT == 4
-    if (variant == 4) {
+#if !defined(RLHABC_BENCH_DIFF_VARIANT) || RLHABC_BENCH_DIFF_VARIANT == 3
+    if (variant == 3) {
         psumk_passes(C, DM_pack[0], DM_pack[1], out, n, true);
         return;
     }
@@ -536,8 +536,8 @@ bool generate_round_params(const uint8_t* SK, size_t sk_len, const uint8_t* nonc
             }
         }
 #endif
-#if !defined(RLHABC_BENCH_DIFF_VARIANT) || RLHABC_BENCH_DIFF_VARIANT == 3
-        if (diff_variant == 3) {
+#if !defined(RLHABC_BENCH_DIFF_VARIANT) || RLHABC_BENCH_DIFF_VARIANT == 2
+        if (diff_variant == 2) {
             for (int tries = 0; tries < 10000; ++tries) {
                 mat_t dm;
                 matrix_from_prg(prg_dm, N, word_bytes, dm);
@@ -552,8 +552,8 @@ bool generate_round_params(const uint8_t* SK, size_t sk_len, const uint8_t* nonc
             }
         }
 #endif
-#if !defined(RLHABC_BENCH_DIFF_VARIANT) || RLHABC_BENCH_DIFF_VARIANT == 4
-        if (diff_variant == 4) {
+#if !defined(RLHABC_BENCH_DIFF_VARIANT) || RLHABC_BENCH_DIFF_VARIANT == 3
+        if (diff_variant == 3) {
             mat_t alpha;
             mat_t beta;
             psumk_coefficients_from_prg(prg_dm, alpha, beta);

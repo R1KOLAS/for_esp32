@@ -143,7 +143,7 @@ def generate_round_params(
                     break
             else:
                 raise ValueError("failed to generate invertible DM matrix")
-        elif diff_variant == 3:
+        elif diff_variant == 2:
             # RLHABC-Lite: one-sided diffusion M * DM.
             for _tries in range(10_000):
                 DM_mat = _matrix_from_prg(prg_dm, N, word_bytes)
@@ -152,12 +152,12 @@ def generate_round_params(
                     break
             else:
                 raise ValueError("failed to generate invertible Lite DM matrix")
-        elif diff_variant == 4:
+        elif diff_variant == 3:
             # RLHABC-PSumK: two unitriangular passes need no matrix inverse.
             alpha, beta = _psumk_coefficients_from_prg(prg_dm)
             DM.append((alpha, beta))
         else:
-            raise ValueError("diff_variant must be 1, 3, or 4")
+            raise ValueError("diff_variant must be 1, 2, or 3")
 
     RK: List[np.ndarray] = []
     for _ in range(nr + 1):

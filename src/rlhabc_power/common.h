@@ -8,9 +8,9 @@
 #include "../main/weights_q.h"
 
 #ifndef RLHABC_POWER_DIFF_VARIANT
-#error "Set RLHABC_POWER_DIFF_VARIANT to 1, 3, or 4"
+#error "Set RLHABC_POWER_DIFF_VARIANT to 1, 2, or 3"
 #endif
-#if RLHABC_POWER_DIFF_VARIANT != 1 && RLHABC_POWER_DIFF_VARIANT != 3 && RLHABC_POWER_DIFF_VARIANT != 4
+#if RLHABC_POWER_DIFF_VARIANT != 1 && RLHABC_POWER_DIFF_VARIANT != 2 && RLHABC_POWER_DIFF_VARIANT != 3
 #error "Invalid diffusion variant"
 #endif
 #if defined(RLHABC_BENCH_DIFF_VARIANT) && RLHABC_BENCH_DIFF_VARIANT != RLHABC_POWER_DIFF_VARIANT
@@ -49,7 +49,7 @@ inline void wait_for_rising_edge(uint8_t pin) {
 inline const char* diffusion_name() {
     switch (diff_variant) {
         case 1: return "DM^-1*M*DM";
-        case 3: return "M*DM";
+        case 2: return "M*DM";
         default: return "PSumK";
     }
 }
