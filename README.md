@@ -15,8 +15,6 @@ This repository contains a Python implementation of the 3×3 RLHABC cipher and m
 | `src/rlhabc_power/data/` | Nine fixed ciphertext inputs and their SHA-256 manifest for decryption. |
 | `platformio.ini` | The 18 ESP32 environments listed below. |
 
-The Git ignore list deliberately leaves out the local dashboard, article materials and skills, old firmware experiments, `samat's_scripts`, generated build files, and the local measurement workbook. These local files are not needed to build or run the published code.
-
 ## Cipher and diffusion
 
 RLHABC stores each block as a 3×3 matrix over integers modulo `N = p × q`. The example parameters use `p = 65537`, `q = 65521`, and `N = 4294049777`. A plaintext block contains up to nine bytes, padded with zeros. Each of the nine ciphertext cells occupies four bytes with this modulus, giving 36 ciphertext bytes per block. The ESP32 experiment places one signed 32-bit weight (four bytes) in each block and pads the other five cells.
